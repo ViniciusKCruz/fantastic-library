@@ -1,0 +1,43 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: fantastic_mysql
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+      MYSQL_DATABASE: fantastic_library
+      MYSQL_USER: appuser
+      MYSQL_PASSWORD: applpass
+    ports:
+      - "3308:3306"   # Porta externa 3308 -> interna 3306
+    volumes:
+      - db_data:/var/lib/mysql
+
+  backend:
+    build:
+      context: ./demo
+    container_name: fantastic_backend
+    depends_on:
+      - mysql
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/fantastic_library?createDatabaseIfNotExist=true&allowPublicKeyRetrieval=true&useSSL=false
+      SPRING_DATASOURCE_USERNAME: appuser
+      SPRING_DATASOURCE_PASSWORD: applpass
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+    ports:
+      - "8080:8080"
+    command: >
+      sh -c "until nc -z mysql 3306; do echo '⏳ Aguardando MySQL...'; sleep 2; done;
+             java -jar app.jar"
+
+  frontend:
+    build:
+      context: ./front   # pasta onde ficará o código React + Dockerfile
+    container_name: fantastic_frontend
+    depends_on:
+      - backend
+    ports:
+      - "3000:80"
+
+volumes:
+  db_data:
